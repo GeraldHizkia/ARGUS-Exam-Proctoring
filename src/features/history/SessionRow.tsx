@@ -38,6 +38,11 @@ export function SessionRow({ session, markers }: SessionRowProps) {
             <span className="text-[27px] font-normal leading-[1.1] tracking-[-0.02em] text-[#ffffff]">
               {formatDayLabel(session.startedAt)}
             </span>
+            {session.mode === "classroom" && (
+              <Chip tone="iris" glyph="info">
+                Classroom
+              </Chip>
+            )}
             {session.status === "interrupted" && (
               <Chip tone="caution" glyph="suspicious">
                 Interrupted
@@ -46,7 +51,11 @@ export function SessionRow({ session, markers }: SessionRowProps) {
           </div>
           <p className="mt-1.5 text-[12px] text-[#9a9a9a] tabular-nums">
             {formatClockShort(session.startedAt)} to {formatClockShort(endAt)}
-            {session.studentName ? ` · ${session.studentName}` : ""}
+            {session.roomName
+              ? ` · ${session.roomName}`
+              : session.studentName
+                ? ` · ${session.studentName}`
+                : ""}
           </p>
         </div>
 

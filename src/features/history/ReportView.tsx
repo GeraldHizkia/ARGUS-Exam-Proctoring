@@ -21,6 +21,8 @@ export function ReportView({ sessionId }: { sessionId: string }) {
   const [detail, setDetail] = React.useState<SessionDetail | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [highlightedId, setHighlightedId] = React.useState<string | null>(null)
+  const [selectedId, setSelectedId] = React.useState<string | null>(null)
+  const [verdictFilter, setVerdictFilter] = React.useState<"all" | Verdict>("all")
   const [toastMsg, setToastMsg] = React.useState("")
   const [toastOpen, setToastOpen] = React.useState(false)
 
@@ -31,6 +33,7 @@ export function ReportView({ sessionId }: { sessionId: string }) {
       .then((res) => {
         if (!cancelled) {
           setDetail(res)
+          if (res?.incidents[0]) setSelectedId(res.incidents[0].id)
           setLoading(false)
         }
       })
@@ -71,6 +74,7 @@ export function ReportView({ sessionId }: { sessionId: string }) {
   }
 
   const handleSelectMarker = (incidentId: string) => {
+    setSelectedId(incidentId)
     setHighlightedId(incidentId)
     const el = document.getElementById(`incident-${incidentId}`)
     el?.scrollIntoView({ behavior: "smooth", block: "center" })
@@ -126,6 +130,17 @@ export function ReportView({ sessionId }: { sessionId: string }) {
     severity: i.severity,
     message: i.message,
   }))
+
+  const needsReviewCount = incidents.filter((i) => i.verdict === "needs-review").length
+  const clearedCount = incidents.filter((i) => i.verdict === "cleared").length
+  const confirmedCount = incidents.filter((i) => i.verdict === "confirmed").length
+  const visibleIncidents =
+    verdictFilter === "all" ? incidents : incidents.filter((i) => i.verdict === verdictFilter)
+  const selectedIncident =
+    incidents.find((i) => i.id === selectedId) ?? visibleIncidents[0] ?? incidents[0]
+  const selectedCapture = selectedIncident?.captureId
+    ? captureMap.get(selectedIncident.captureId)
+    : undefined
 
   return (
     <div className="min-h-screen bg-[#000000] text-[#ffffff]">
@@ -197,6 +212,19 @@ export function ReportView({ sessionId }: { sessionId: string }) {
           {buildSessionSummaryText(session, incidents)}
         </p>
 
+        {/* Live Verdict Counters */}
+        <div className="flex flex-wrap items-center gap-3">
+          <Chip tone="caution" glyph="suspicious">
+            Needs review: {needsReviewCount}
+          </Chip>
+          <Chip tone="safe" glyph="info">
+            Cleared: {clearedCount}
+          </Chip>
+          <Chip tone="critical" glyph="critical">
+            Confirmed: {confirmedCount}
+          </Chip>
+        </div>
+
         {/* Session timeline */}
         <InkPanel as="section" aria-labelledby="report-timeline-heading">
           <h2 id="report-timeline-heading" className="text-[27px] font-normal">
@@ -210,28 +238,138 @@ export function ReportView({ sessionId }: { sessionId: string }) {
           />
         </InkPanel>
 
-        {/* Incidents list */}
+        {/* Master-Detail Split: Incident Log + Evidence Inspector */}
         <section aria-labelledby="report-incidents-heading" className="space-y-4">
-          <h2 id="report-incidents-heading" className="text-[27px] font-normal">
-            Incidents ({incidents.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 id="report-incidents-heading" className="text-[27px] font-normal">
+              Incidents ({incidents.length})
+            </h2>
+
+            {incidents.length > 0 && (
+              <div
+                role="group"
+                aria-label="Filter incidents by verdict"
+                className="inline-flex flex-wrap items-center gap-1 rounded-[10px] border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.03)] p-1"
+              >
+                {(
+                  [
+                    { id: "all", label: `All (${incidents.length})` },
+                    { id: "needs-review", label: `Needs review (${needsReviewCount})` },
+                    { id: "cleared", label: `Cleared (${clearedCount})` },
+                    { id: "confirmed", label: `Confirmed (${confirmedCount})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setVerdictFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-[7px] text-[12px] font-medium transition-colors ${
+                      verdictFilter === f.id
+                        ? "bg-[#8052ff] text-[#ffffff]"
+                        : "text-[#9a9a9a] hover:text-[#ffffff]"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {incidents.length === 0 ? (
             <p className="py-8 text-[15px] font-light text-[#9a9a9a] border-t border-[rgba(255,255,255,0.08)]">
               Quiet watch. No incidents were logged during this session.
             </p>
           ) : (
-            <div className="divide-y divide-[rgba(255,255,255,0.08)] border-y border-[rgba(255,255,255,0.08)]">
-              {incidents.map((inc) => (
-                <IncidentRow
-                  key={inc.id}
-                  incident={inc}
-                  capture={inc.captureId ? captureMap.get(inc.captureId) : undefined}
-                  highlighted={highlightedId === inc.id}
-                  onVerdictChange={handleVerdict}
-                  onNoteChange={handleNote}
-                />
-              ))}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-7 divide-y divide-[rgba(255,255,255,0.08)] border-y border-[rgba(255,255,255,0.08)]">
+                {visibleIncidents.map((inc) => (
+                  <div
+                    key={inc.id}
+                    onClick={() => setSelectedId(inc.id)}
+                    className={selectedIncident?.id === inc.id ? "bg-[rgba(255,255,255,0.03)]" : ""}
+                  >
+                    <IncidentRow
+                      incident={inc}
+                      capture={inc.captureId ? captureMap.get(inc.captureId) : undefined}
+                      highlighted={highlightedId === inc.id}
+                      onVerdictChange={handleVerdict}
+                      onNoteChange={handleNote}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {selectedIncident && (
+                <aside
+                  aria-label="Selected incident inspector"
+                  className="lg:col-span-5 lg:sticky lg:top-6"
+                >
+                  <InkPanel>
+                    <div className="flex items-start justify-between gap-3 border-b border-[rgba(255,255,255,0.08)] pb-4">
+                      <div>
+                        <p className="text-[12px] text-[#a78bff] tabular-nums">
+                          {new Date(selectedIncident.at).toLocaleTimeString()} · {selectedIncident.signal ?? "SIGNAL: WEBCAM_CV"}
+                        </p>
+                        <h3 className="mt-1 text-[18px] font-normal text-[#ffffff]">
+                          {selectedIncident.studentName
+                            ? `${selectedIncident.studentName} (${selectedIncident.studentId ?? selectedIncident.personId ?? "Seat"})`
+                            : session.studentName || "Single examinee"}
+                        </h3>
+                      </div>
+                      <Chip
+                        tone={
+                          selectedIncident.verdict === "confirmed"
+                            ? "critical"
+                            : selectedIncident.verdict === "cleared"
+                              ? "safe"
+                              : "caution"
+                        }
+                      >
+                        {selectedIncident.verdict === "confirmed"
+                          ? "Confirmed"
+                          : selectedIncident.verdict === "cleared"
+                            ? "Cleared"
+                            : "Needs review"}
+                      </Chip>
+                    </div>
+
+                    <p className="mt-4 text-[14px] text-[#bdbdbd] leading-[1.5]">
+                      {selectedIncident.message}
+                    </p>
+
+                    <div className="mt-4 rounded-[12px] border border-[rgba(255,255,255,0.08)] bg-[#000000] p-3">
+                      <div className="flex items-center justify-between text-[11px] text-[#9a9a9a] mb-2">
+                        <span>Captured telemetry frame</span>
+                        <span className="tabular-nums">
+                          {selectedIncident.confidence
+                            ? `${(selectedIncident.confidence * 100).toFixed(0)}% confidence`
+                            : selectedIncident.severity}
+                        </span>
+                      </div>
+                      {selectedCapture ? (
+                        <CapturePreview capture={selectedCapture} />
+                      ) : (
+                        <div className="h-16 flex items-end gap-1 pt-2" aria-hidden="true">
+                          {[25, 38, 64, 92, 78, 95, 58, 34, 24, 36].map((h, idx) => (
+                            <div
+                              key={idx}
+                              style={{ height: `${h}%` }}
+                              className={`flex-1 rounded-[2px] ${
+                                h > 80
+                                  ? "bg-[#ff3b4e]"
+                                  : h > 55
+                                    ? "bg-[#ffb829]"
+                                    : "bg-[rgba(255,255,255,0.12)]"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </InkPanel>
+                </aside>
+              )}
             </div>
           )}
         </section>
@@ -243,5 +381,25 @@ export function ReportView({ sessionId }: { sessionId: string }) {
         onClose={() => setToastOpen(false)}
       />
     </div>
+  )
+}
+
+function CapturePreview({ capture }: { capture: { blob: Blob; width: number; height: number } }) {
+  const [url, setUrl] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    const objectUrl = URL.createObjectURL(capture.blob)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [capture])
+
+  if (!url) return null
+  return (
+    <img
+      src={url}
+      alt="Captured incident telemetry frame"
+      width={capture.width}
+      height={capture.height}
+      className="w-full max-h-[200px] object-cover rounded-[8px] border border-[rgba(255,255,255,0.12)]"
+    />
   )
 }
