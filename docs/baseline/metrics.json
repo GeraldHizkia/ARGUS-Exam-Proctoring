@@ -1,0 +1,15 @@
+{
+  "monitoringStarted": true,
+  "perf": {
+    "frameCount": 177,
+    "avgFrameMs": 28.41,
+    "fps": 35.2,
+    "mem": {
+      "usedJSHeapSize": 96247107,
+      "totalJSHeapSize": 104568023
+    }
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}
