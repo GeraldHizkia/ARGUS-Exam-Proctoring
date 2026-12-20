@@ -11,11 +11,15 @@ export function Telemetry({ snapshot }: TelemetryProps) {
   const incidentsColor = snapshot.totalIncidents >= 1 ? "text-[#ffb829]" : "text-[#ffffff]"
   const criticalColor = snapshot.criticalCount >= 1 ? "text-[#ff3b4e]" : "text-[#ffffff]"
   const peopleColor =
-    snapshot.people === 1
-      ? "text-[#2fd4a7]"
-      : snapshot.monitoring
-        ? "text-[#ffb829]"
+    snapshot.mode === "classroom"
+      ? snapshot.people >= 1
+        ? "text-[#2fd4a7]"
         : "text-[#ffffff]"
+      : snapshot.people === 1
+        ? "text-[#2fd4a7]"
+        : snapshot.monitoring
+          ? "text-[#ffb829]"
+          : "text-[#ffffff]"
   const statusColor = snapshot.monitoring ? "text-[#2fd4a7]" : "text-[#9a9a9a]"
 
   return (

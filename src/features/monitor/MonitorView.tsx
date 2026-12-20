@@ -9,6 +9,7 @@ import { VideoStage } from "./VideoStage"
 import { Toolbar } from "./Toolbar"
 import { Telemetry } from "./Telemetry"
 import { AlertLog } from "./AlertLog"
+import { ClassroomRoster } from "./ClassroomRoster"
 import { SessionDialog } from "./SessionDialog"
 
 export interface MonitorViewProps {
@@ -130,6 +131,12 @@ export function MonitorView({
 
             <aside className="lg:col-span-5 xl:col-span-4 space-y-6 min-w-0" aria-label="Session telemetry and alerts">
               <Telemetry snapshot={snapshot} />
+              {snapshot.mode === "classroom" && (
+                <ClassroomRoster
+                  people={snapshot.trackedPeople}
+                  monitoring={snapshot.monitoring}
+                />
+              )}
               <AlertLog incidents={snapshot.incidents} />
             </aside>
           </div>
