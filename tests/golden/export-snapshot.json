@@ -1,0 +1,122 @@
+{
+  "excelSummary": [
+    [
+      "Session Report - AI Exam Proctoring System"
+    ],
+    [],
+    [
+      "Student Name",
+      "HGG"
+    ],
+    [
+      "Invigilator Name",
+      "SJAHD"
+    ],
+    [],
+    [
+      "Session Start",
+      "16/12/2026, 16.02.08"
+    ],
+    [
+      "Session End",
+      "16/12/2026, 16.54.08"
+    ],
+    [
+      "Total Incidents",
+      3
+    ],
+    [
+      "Critical Alerts",
+      3
+    ],
+    [
+      "People Detected",
+      1
+    ],
+    [
+      "Overall Status",
+      "CHEATING"
+    ],
+    []
+  ],
+  "excelRows": [
+    {
+      "#": 3,
+      "Timestamp": "16/12/2026, 16.40.12",
+      "Severity": "CRITICAL",
+      "Type": "HEAD TURNING",
+      "Message": "SUSPICIOUS: Head turned RIGHT for 30+ seconds"
+    },
+    {
+      "#": 2,
+      "Timestamp": "16/12/2026, 16.25.00",
+      "Severity": "CRITICAL",
+      "Type": "MULTIPLE PEOPLE",
+      "Message": "WARNING: 2 people detected in exam area"
+    },
+    {
+      "#": 1,
+      "Timestamp": "16/12/2026, 16.10.05",
+      "Severity": "CRITICAL",
+      "Type": "OBJECT",
+      "Message": "PROHIBITED: MOBILE PHONE detected (84% confidence)"
+    }
+  ],
+  "pdfSummary": [
+    [
+      "Student Name",
+      "HGG"
+    ],
+    [
+      "Invigilator Name",
+      "SJAHD"
+    ],
+    [
+      "Session Start",
+      "16/12/2026, 16.02.08"
+    ],
+    [
+      "Session End",
+      "16/12/2026, 16.54.08"
+    ],
+    [
+      "Total Incidents",
+      "3"
+    ],
+    [
+      "Critical Alerts",
+      "3"
+    ],
+    [
+      "People Detected",
+      "1"
+    ],
+    [
+      "Overall Status",
+      "CHEATING"
+    ]
+  ],
+  "pdfRows": [
+    [
+      "3",
+      "16.40.12",
+      "CRITICAL",
+      "HEAD TURNING",
+      "SUSPICIOUS: Head turned RIGHT for 30+ seconds"
+    ],
+    [
+      "2",
+      "16.25.00",
+      "CRITICAL",
+      "MULTIPLE PEOPLE",
+      "WARNING: 2 people detected in exam area"
+    ],
+    [
+      "1",
+      "16.10.05",
+      "CRITICAL",
+      "OBJECT",
+      "PROHIBITED: MOBILE PHONE detected (84% confidence)"
+    ]
+  ]
+}
