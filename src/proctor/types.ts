@@ -22,6 +22,23 @@ export interface CheatingAlert {
 }
 
 export type Severity = "info" | "suspicious" | "critical"
+export type MonitoringMode = "single" | "classroom"
+
+export interface TrackedPerson {
+  id: string
+  seatNumber: number
+  label: string
+  studentId?: string
+  bbox: [number, number, number, number]
+  headPosition: "normal" | "turning_left" | "turning_right"
+  headAngleDeg: number
+  headTurningSeconds: number
+  status: "clear" | "suspicious" | "critical"
+  incidentCount: number
+  criticalCount: number
+  lastEvent?: string
+  lastSeenAt: number
+}
 
 export interface Alert {
   id: string
@@ -30,6 +47,11 @@ export interface Alert {
   severity: Severity
   type: CheatingAlert["type"]
   rawSeverity: CheatingAlert["severity"]
+  personId?: string
+  studentName?: string
+  studentId?: string
+  signal?: string
+  confidence?: number
 }
 
 export interface ProctorError {
@@ -38,6 +60,9 @@ export interface ProctorError {
 }
 
 export interface ProctorSnapshot {
+  mode: MonitoringMode
+  roomName: string
+  trackedPeople: TrackedPerson[]
   modelsReady: boolean
   modelLoadingStatus: string
   monitoring: boolean
@@ -58,6 +83,9 @@ export interface ProctorSnapshot {
   studentName: string
   invigilatorName: string
   sessionFormOpen: boolean
+  formMode: MonitoringMode
+  formRoomName: string
+  formRosterText: string
   formStudentName: string
   formInvigilatorName: string
   formError: string
@@ -75,6 +103,9 @@ export interface ProctorActions {
   capture(): void
   exportExcel(): void
   exportPdf(): void
+  setFormMode(mode: MonitoringMode): void
+  setFormRoomName(name: string): void
+  setFormRosterText(text: string): void
   setFormStudentName(name: string): void
   setFormInvigilatorName(name: string): void
   submitSessionForm(): Promise<void>

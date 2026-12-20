@@ -1,7 +1,13 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb"
-import type { CheatingAlert, Severity } from "@/src/proctor/types"
+import type { CheatingAlert, MonitoringMode, Severity } from "@/src/proctor/types"
 
 export type Verdict = "needs-review" | "cleared" | "confirmed"
+
+export interface RosterEntry {
+  id: string
+  name: string
+  studentId: string
+}
 
 export interface SessionRecord {
   id: string
@@ -12,6 +18,9 @@ export interface SessionRecord {
   counts: { info: number; suspicious: number; critical: number }
   status: "recording" | "completed" | "interrupted"
   appVersion: string
+  mode?: MonitoringMode
+  roomName?: string
+  roster?: RosterEntry[]
   studentName?: string
   invigilatorName?: string
 }
@@ -27,6 +36,11 @@ export interface IncidentRecord {
   note?: string
   type?: CheatingAlert["type"]
   rawSeverity?: CheatingAlert["severity"]
+  personId?: string
+  studentName?: string
+  studentId?: string
+  signal?: string
+  confidence?: number
 }
 
 export interface CaptureRecord {

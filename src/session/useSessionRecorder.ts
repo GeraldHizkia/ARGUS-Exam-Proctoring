@@ -43,6 +43,16 @@ export function useSessionRecorder(snapshot: ProctorSnapshot) {
         counts: { info: 0, suspicious: 0, critical: 0 },
         status: "recording",
         appVersion: APP_VERSION,
+        mode: snapshot.mode,
+        roomName: snapshot.roomName || undefined,
+        roster:
+          snapshot.mode === "classroom"
+            ? snapshot.trackedPeople.map((p) => ({
+                id: p.id,
+                name: p.label,
+                studentId: p.studentId ?? p.id,
+              }))
+            : undefined,
         studentName: snapshot.studentName || undefined,
         invigilatorName: snapshot.invigilatorName || undefined,
       }
@@ -100,7 +110,21 @@ export function useSessionRecorder(snapshot: ProctorSnapshot) {
         verdict: "needs-review",
         type: inc.type,
         rawSeverity: inc.rawSeverity,
+        personId: inc.personId,
+        studentName: inc.studentName,
+        studentId: inc.studentId,
+        signal: inc.signal,
+        confidence: inc.confidence,
       }).catch(() => {})
+    }
+
+    if (snapshot.mode === "classroom" && snapshot.trackedPeople.length > (session.roster?.length ?? 0)) {
+      session.roster = snapshot.trackedPeople.map((p) => ({
+        id: p.id,
+        name: p.label,
+        studentId: p.studentId ?? p.id,
+      }))
+      changed = true
     }
 
     if (changed) {
@@ -109,7 +133,7 @@ export function useSessionRecorder(snapshot: ProctorSnapshot) {
       session.durationMs = Math.max(0, now - session.startedAt)
       putSession({ ...session }).catch(() => {})
     }
-  }, [snapshot.people, snapshot.incidents])
+  }, [snapshot.people, snapshot.incidents, snapshot.mode, snapshot.trackedPeople])
 
   // Persist downscaled capture thumbnails
   useEffect(() => {

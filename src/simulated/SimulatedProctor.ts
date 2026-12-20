@@ -141,6 +141,9 @@ export function useSimulatedProctor() {
 
   const snapshot: ProctorSnapshot = useMemo(
     () => ({
+      mode: "single" as const,
+      roomName: "",
+      trackedPeople: [],
       modelsReady: true,
       modelLoadingStatus: "All models loaded",
       monitoring: running,
@@ -164,6 +167,9 @@ export function useSimulatedProctor() {
       studentName: "HGG",
       invigilatorName: "SJAHD",
       sessionFormOpen: false,
+      formMode: "single" as const,
+      formRoomName: "",
+      formRosterText: "",
       formStudentName: "",
       formInvigilatorName: "",
       formError: "",
@@ -181,6 +187,9 @@ export function useSimulatedProctor() {
       capture: () => {},
       exportExcel: () => {},
       exportPdf: () => {},
+      setFormMode: () => {},
+      setFormRoomName: () => {},
+      setFormRosterText: () => {},
       setFormStudentName: () => {},
       setFormInvigilatorName: () => {},
       submitSessionForm: async () => {},
