@@ -26,6 +26,12 @@ face_mesh = mp_face_mesh.FaceMesh(
     min_detection_confidence=0.5,
     min_tracking_confidence=0.5
 )
+classroom_face_mesh = mp_face_mesh.FaceMesh(
+    max_num_faces=20,
+    refine_landmarks=True,
+    min_detection_confidence=0.45,
+    min_tracking_confidence=0.45
+)
 
 try:
     # Try to load the high-accuracy trained model first
@@ -281,6 +287,7 @@ def detect():
         frame_bytes = frame_file.read()
         
         frame_id = request.form.get('frame_id', str(int(time.time() * 1000)))
+        mode = request.form.get('mode', 'single')
         
         frame = preprocess_frame(frame_bytes)
         
@@ -288,6 +295,12 @@ def detect():
             return jsonify({'error': 'Invalid frame data'}), 400
         
         head_pose = detect_head_pose(frame)
+        if mode == 'classroom':
+            rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            multi_results = classroom_face_mesh.process(rgb_frame)
+            face_count = len(multi_results.multi_face_landmarks) if multi_results.multi_face_landmarks else 0
+            head_pose['faces_detected'] = face_count
+            head_pose['mode'] = 'classroom'
         
         gadget_detections = detect_gadgets(frame, confidence_threshold=0.70)
         
