@@ -1,0 +1,193 @@
+:root {
+  /* Core colors */
+  --color-void: #000000;
+  --color-bone-white: #ffffff;
+  --color-silver-mist: #bdbdbd;
+  --color-ash-gray: #9a9a9a;
+  --color-electric-iris: #8052ff;
+  --color-iris-light: #a78bff;
+  --color-saffron-spark: #ffb829;
+  --color-deep-verdant: #15846e;
+
+  /* Signals */
+  --color-signal-safe: #2fd4a7;
+  --color-signal-caution: #ffb829;
+  --color-signal-critical: #ff3b4e;
+  --color-signal-critical-fill: #c91b2e;
+  --color-signal-info: #a78bff;
+
+  /* Surfaces and lines */
+  --surface-void: #000000;
+  --surface-ink: rgba(255, 255, 255, 0.03);
+  --surface-ink-hover: rgba(255, 255, 255, 0.055);
+  --line-faint: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --wash-safe: rgba(47, 212, 167, 0.10);
+  --wash-caution: rgba(255, 184, 41, 0.12);
+  --wash-critical: rgba(255, 59, 78, 0.14);
+  --wash-iris: rgba(128, 82, 255, 0.14);
+  --halo-safe: rgba(47, 212, 167, 0.22);
+  --halo-caution: rgba(255, 184, 41, 0.26);
+  --halo-critical: rgba(255, 59, 78, 0.34);
+
+  /* Typography */
+  --font-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-display: clamp(56px, 9vw, 113px);
+  --tracking-display: -0.04em;
+  --text-heading-lg: clamp(44px, 6vw, 78px);
+  --tracking-heading-lg: -0.04em;
+  --text-heading: clamp(34px, 4.2vw, 48px);
+  --text-heading-sm: clamp(28px, 3.6vw, 42px);
+  --text-subheading: clamp(26px, 3vw, 36px);
+  --text-heading-xs: 27px;
+  --text-heading-2xs: 24px;
+  --text-body-lg: 18px;
+  --text-body: 15px;
+  --text-label: 13px;
+  --text-nav: 14px;
+  --text-caption: 12px;
+
+  /* Spacing */
+  --spacing-unit: 6px;
+  --spacing-6: 6px;
+  --spacing-12: 12px;
+  --spacing-18: 18px;
+  --spacing-24: 24px;
+  --spacing-30: 30px;
+  --spacing-36: 36px;
+  --spacing-60: 60px;
+  --spacing-96: 96px;
+  --spacing-120: 120px;
+
+  /* Layout */
+  --page-max-width: 1280px;
+  --app-max-width: 1600px;
+  --topbar-height: 56px;
+
+  /* Radius */
+  --radius-3xl: 24px;
+  --radius-md: 12px;
+  --radius-full: 9999px;
+
+  /* Motion */
+  --ease-signature: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-micro: 120ms;
+  --dur-state: 400ms;
+}
+
+@keyframes argus-halo-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(47, 212, 167, 0.30), 0 0 36px rgba(47, 212, 167, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(47, 212, 167, 0.50), 0 0 54px rgba(47, 212, 167, 0.26);
+  }
+}
+
+@keyframes argus-caution-entry {
+  0% {
+    box-shadow: 0 0 0 1px rgba(255, 184, 41, 0.70), 0 0 64px rgba(255, 184, 41, 0.42);
+  }
+  100% {
+    box-shadow: 0 0 0 1px rgba(255, 184, 41, 0.40), 0 0 48px var(--halo-caution);
+  }
+}
+
+@keyframes argus-critical-vignette {
+  0%, 100% {
+    opacity: 0;
+  }
+  25%, 75% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.04;
+  }
+}
+
+@keyframes argus-live-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes argus-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes argus-numeral-roll {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes argus-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.argus-halo-safe {
+  box-shadow: 0 0 0 1px rgba(47, 212, 167, 0.35), 0 0 48px var(--halo-safe);
+  animation: argus-halo-breathe 4s var(--ease-signature) infinite;
+}
+
+.argus-halo-caution {
+  box-shadow: 0 0 0 1px rgba(255, 184, 41, 0.40), 0 0 48px var(--halo-caution);
+  animation: argus-caution-entry 600ms var(--ease-signature) 1;
+}
+
+.argus-halo-critical {
+  box-shadow: 0 0 0 1px rgba(255, 59, 78, 0.55), 0 0 48px var(--halo-critical);
+}
+
+.argus-live-dot {
+  animation: argus-live-pulse 1.6s ease-in-out infinite;
+}
+
+.argus-alert-enter {
+  animation: argus-alert-in 240ms var(--ease-signature);
+}
+
+.argus-numeral-roll {
+  animation: argus-numeral-roll 240ms var(--ease-signature);
+}
+
+.argus-critical-vignette {
+  animation: argus-critical-vignette 2.4s var(--ease-signature) 1;
+}
+
+/* Thin Ash scrollbar for Alert Log */
+.argus-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.argus-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.argus-scroll::-webkit-scrollbar-thumb {
+  background: rgba(154, 154, 154, 0.35);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

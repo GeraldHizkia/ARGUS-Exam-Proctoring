@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "../src/styles/tokens.css";
+
+@theme {
+  --color-void: #000000;
+  --color-bone-white: #ffffff;
+  --color-silver-mist: #bdbdbd;
+  --color-ash-gray: #9a9a9a;
+  --color-electric-iris: #8052ff;
+  --color-iris-light: #a78bff;
+  --color-saffron-spark: #ffb829;
+  --color-deep-verdant: #15846e;
+  --color-signal-safe: #2fd4a7;
+  --color-signal-caution: #ffb829;
+  --color-signal-critical: #ff3b4e;
+  --color-signal-critical-fill: #c91b2e;
+  --color-signal-info: #a78bff;
+
+  --font-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: clamp(56px, 9vw, 113px);
+  --text-heading-lg: clamp(44px, 6vw, 78px);
+  --text-heading: clamp(34px, 4.2vw, 48px);
+  --text-heading-sm: clamp(28px, 3.6vw, 42px);
+  --text-subheading: clamp(26px, 3vw, 36px);
+  --text-heading-xs: 27px;
+  --text-heading-2xs: 24px;
+  --text-body-lg: 18px;
+  --text-body: 15px;
+  --text-label: 13px;
+  --text-nav: 14px;
+  --text-caption: 12px;
+
+  --spacing-6: 6px;
+  --spacing-12: 12px;
+  --spacing-18: 18px;
+  --spacing-24: 24px;
+  --spacing-30: 30px;
+  --spacing-36: 36px;
+  --spacing-60: 60px;
+  --spacing-96: 96px;
+  --spacing-120: 120px;
+
+  --radius-3xl: 24px;
+  --radius-md: 12px;
+  --radius-full: 9999px;
+
+  --ease-signature: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-void);
+    color: var(--color-bone-white);
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-void);
+    color: var(--color-bone-white);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01" on, "cv11" on;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-electric-iris);
+    outline-offset: 3px;
+  }
+}
