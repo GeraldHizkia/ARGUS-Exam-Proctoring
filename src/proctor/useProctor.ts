@@ -17,10 +17,13 @@ import {
   type CheatingAlert,
   type DetectedItem,
   type HeadPoseResult,
+  type MonitoringMode,
   type ProctorActions,
   type ProctorError,
   type ProctorSnapshot,
+  type TrackedPerson,
 } from "./types"
+import { ClassroomTracker } from "./multiTracker"
 import {
   captureVideoFrame,
   exportSessionToExcel,
@@ -105,7 +108,16 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
   const allAlertsRef = useRef<CheatingAlert[]>([])
 
   // Session info
+  const [mode, setMode] = useState<MonitoringMode>("single")
+  const [roomName, setRoomName] = useState("")
+  const [trackedPeople, setTrackedPeople] = useState<TrackedPerson[]>([])
+  const classroomTrackerRef = useRef<ClassroomTracker>(new ClassroomTracker())
+  const modeRef = useRef<MonitoringMode>("single")
+
   const [showSessionForm, setShowSessionForm] = useState(false)
+  const [formMode, setFormMode] = useState<MonitoringMode>("single")
+  const [formRoomName, setFormRoomName] = useState("")
+  const [formRosterText, setFormRosterText] = useState("")
   const [studentName, setStudentName] = useState("")
   const [invigilatorName, setInvigilatorName] = useState("")
   const [formStudentName, setFormStudentName] = useState("")
@@ -208,20 +220,45 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
   }, [initAudio])
 
   // --- Helpers ---
+  const alertMetaRef = useRef<
+    Map<
+      string,
+      {
+        personId?: string
+        studentName?: string
+        studentId?: string
+        signal?: string
+        confidence?: number
+      }
+    >
+  >(new Map())
+
   const addAlert = useCallback(
     (
       type: CheatingAlert["type"],
       message: string,
       severity: CheatingAlert["severity"],
-      _confidence?: number,
+      confidence?: number,
+      meta?: {
+        personId?: string
+        studentName?: string
+        studentId?: string
+        signal?: string
+      },
     ) => {
+      const id = Math.random().toString(36).substr(2, 9)
       const alert: CheatingAlert = {
-        id: Math.random().toString(36).substr(2, 9),
+        id,
         type,
         message,
         timestamp: new Date(),
         severity,
       }
+      alertMetaRef.current.set(id, {
+        ...meta,
+        confidence,
+        signal: meta?.signal ?? (type === "object" ? "SIGNAL: WEBCAM_OBJ" : type === "head_turning" ? "SIGNAL: GAZE_TRACK" : "SIGNAL: WEBCAM_CV"),
+      })
       setAlerts((prev) => [alert, ...prev.slice(0, 29)])
       allAlertsRef.current = [alert, ...allAlertsRef.current]
       setTotalIncidents((prev) => prev + 1)
@@ -236,15 +273,18 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
     if (videoRef.current.readyState < 2) return
 
     try {
-      const predictions = await cocoModelRef.current.detect(videoRef.current, 20, 0.15)
+      const isClassroom = modeRef.current === "classroom"
+      const predictions = await cocoModelRef.current.detect(videoRef.current, isClassroom ? 30 : 20, 0.15)
+      const minPersonConf = isClassroom ? 0.45 : PERSON_MIN_CONFIDENCE
+      const minPersonArea = isClassroom ? 3500 : PERSON_MIN_AREA
 
       // --- Count real persons ---
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const personPredictions = predictions.filter((p: any) => {
         if (p.class !== "person") return false
-        if (p.score < PERSON_MIN_CONFIDENCE) return false
+        if (p.score < minPersonConf) return false
         const area = p.bbox[2] * p.bbox[3]
-        return area >= PERSON_MIN_AREA
+        return area >= minPersonArea
       })
 
       // Use a rolling average for person count to prevent flickering
@@ -255,7 +295,12 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
       ]
       setPeopleCount(medianPersonCount)
 
-      if (medianPersonCount > 1) {
+      if (isClassroom) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const boxes = personPredictions.map((p: any) => p.bbox as [number, number, number, number])
+        const updatedTracks = classroomTrackerRef.current.updatePersons(boxes, Date.now())
+        setTrackedPeople(updatedTracks)
+      } else if (medianPersonCount > 1) {
         const key = "multiple_people"
         const tracked = trackedItemsRef.current.get(key)
         if (!tracked) {
@@ -313,12 +358,19 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
             if (!tracked.alerted) {
               tracked.alerted = true
               playBuzzer()
-              addAlert(
-                "object",
-                `PROHIBITED: ${config.label} detected (${(pred.score * 100).toFixed(0)}% confidence)`,
-                "critical",
-                pred.score,
-              )
+              const owner = isClassroom ? classroomTrackerRef.current.associateObject(pred.bbox) : null
+              const ownerSuffix = owner ? ` (${owner.label} · ${owner.studentId ?? owner.id})` : ""
+              const msg = `PROHIBITED: ${config.label} detected (${(pred.score * 100).toFixed(0)}% confidence)${ownerSuffix}`
+              if (owner) {
+                classroomTrackerRef.current.recordIncident(owner.id, "critical", `${config.label} detected`)
+                setTrackedPeople(classroomTrackerRef.current.snapshot())
+              }
+              addAlert("object", msg, "critical", pred.score, owner ? {
+                personId: owner.id,
+                studentName: owner.label,
+                studentId: owner.studentId,
+                signal: "SIGNAL: WEBCAM_OBJ",
+              } : undefined)
               // Allow re-alert after 30 seconds
               setTimeout(() => {
                 tracked.alerted = false
@@ -375,6 +427,34 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
           setHeadPose(null)
           // Don't reset head timer immediately -- person may have just looked away
         }
+        return
+      }
+
+      if (modeRef.current === "classroom") {
+        // Multi-person head pose tracking per detected face
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const normalizedFaces = faces.map((f: any) => ({
+          topLeft: f.topLeft as [number, number],
+          bottomRight: f.bottomRight as [number, number],
+          landmarks: (f.landmarks || []) as number[][],
+        }))
+        const headAlerts = classroomTrackerRef.current.updateFaces(normalizedFaces, Date.now())
+        for (const ha of headAlerts) {
+          playBuzzer()
+          const msg = `SUSPICIOUS: Head turned ${ha.direction} for 30+ seconds (${ha.person.label} · ${ha.person.studentId ?? ha.person.id})`
+          classroomTrackerRef.current.recordIncident(
+            ha.person.id,
+            "critical",
+            `Head turned ${ha.direction}`,
+          )
+          addAlert("head_turning", msg, "critical", undefined, {
+            personId: ha.person.id,
+            studentName: ha.person.label,
+            studentId: ha.person.studentId,
+            signal: "SIGNAL: GAZE_TRACK",
+          })
+        }
+        setTrackedPeople(classroomTrackerRef.current.snapshot())
         return
       }
 
@@ -482,6 +562,29 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
     canvas.height = video.videoHeight || 480
     ctx.clearRect(0, 0, canvas.width, canvas.height)
 
+    if (modeRef.current === "classroom") {
+      for (const person of trackedPeople) {
+        const [x, y, w, h] = person.bbox
+        const color =
+          person.status === "critical"
+            ? "#ff3b4e"
+            : person.status === "suspicious"
+              ? "#ffb829"
+              : "#2fd4a7"
+        ctx.strokeStyle = color
+        ctx.lineWidth = person.status === "clear" ? 1.5 : 2.5
+        drawCornerBrackets(ctx, x, y, w, h, 14)
+
+        const tag = `${person.id} · ${person.label}`
+        ctx.font = "600 11px Inter, sans-serif"
+        const tw = ctx.measureText(tag).width
+        ctx.fillStyle = "rgba(0, 0, 0, 0.78)"
+        ctx.fillRect(x, Math.max(0, y - 22), tw + 10, 20)
+        ctx.fillStyle = color
+        ctx.fillText(tag, x + 5, Math.max(14, y - 8))
+      }
+    }
+
     for (const det of confirmedDetections) {
       const [x, y, w, h] = det.bbox
 
@@ -502,7 +605,7 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
       ctx.fillStyle = overlayStyle.labelTextColor
       ctx.fillText(label, x + 6, y - 8)
     }
-  }, [confirmedDetections, overlayStyle])
+  }, [confirmedDetections, overlayStyle, trackedPeople])
 
   // --- Update overall status ---
   useEffect(() => {
@@ -534,6 +637,9 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
   // --- Camera ---
   const handleStartMonitoring = useCallback(() => {
     if (!modelLoaded) return
+    setFormMode("single")
+    setFormRoomName("")
+    setFormRosterText("")
     setFormStudentName("")
     setFormInvigilatorName("")
     setFormError("")
@@ -541,16 +647,29 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
   }, [modelLoaded])
 
   const handleSessionFormSubmit = useCallback(async () => {
-    if (!formStudentName.trim()) {
+    if (formMode === "single" && !formStudentName.trim()) {
       setFormError("Please enter the student name.")
+      return
+    }
+    if (formMode === "classroom" && !formRoomName.trim()) {
+      setFormError("Please enter the room or exam title.")
       return
     }
     if (!formInvigilatorName.trim()) {
       setFormError("Please enter the invigilator name.")
       return
     }
-    setStudentName(formStudentName.trim())
+    modeRef.current = formMode
+    setMode(formMode)
+    setRoomName(formRoomName.trim())
+    setStudentName(
+      formMode === "classroom"
+        ? formRoomName.trim()
+        : formStudentName.trim(),
+    )
     setInvigilatorName(formInvigilatorName.trim())
+    classroomTrackerRef.current.reset(formMode === "classroom" ? formRosterText : "")
+    setTrackedPeople([])
     setShowSessionForm(false)
     setError(undefined)
 
@@ -572,7 +691,7 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
         message: "Camera access is blocked or unavailable. Allow it in the address bar, then try again.",
       })
     }
-  }, [formStudentName, formInvigilatorName, initAudio])
+  }, [formMode, formRoomName, formRosterText, formStudentName, formInvigilatorName, initAudio])
 
   const handleStopMonitoring = useCallback(() => {
     setIsMonitoring(false)
@@ -585,6 +704,7 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
     noFaceCountRef.current = 0
     trackedItemsRef.current.clear()
     personCountHistoryRef.current = []
+    classroomTrackerRef.current.reset()
   }, [])
 
   const handleClearRecords = useCallback(() => {
@@ -606,6 +726,8 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
     noFaceCountRef.current = 0
     trackedItemsRef.current.clear()
     personCountHistoryRef.current = []
+    setTrackedPeople([])
+    classroomTrackerRef.current.reset()
   }, [alerts, totalIncidents, criticalAlerts])
 
   const handleRestoreLastClear = useCallback(() => {
@@ -676,14 +798,22 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
 
   const mappedIncidents: Alert[] = useMemo(
     () =>
-      alerts.map((a) => ({
-        id: a.id,
-        at: a.timestamp.getTime(),
-        message: a.message,
-        severity: deriveDisplaySeverity(a.message),
-        type: a.type,
-        rawSeverity: a.severity,
-      })),
+      alerts.map((a) => {
+        const meta = alertMetaRef.current.get(a.id)
+        return {
+          id: a.id,
+          at: a.timestamp.getTime(),
+          message: a.message,
+          severity: deriveDisplaySeverity(a.message),
+          type: a.type,
+          rawSeverity: a.severity,
+          personId: meta?.personId,
+          studentName: meta?.studentName,
+          studentId: meta?.studentId,
+          signal: meta?.signal,
+          confidence: meta?.confidence,
+        }
+      }),
     [alerts],
   )
 
@@ -703,6 +833,9 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
         : "CRITICAL"
 
   const snapshot: ProctorSnapshot = {
+    mode,
+    roomName,
+    trackedPeople,
     modelsReady: modelLoaded,
     modelLoadingStatus,
     monitoring: isMonitoring,
@@ -723,6 +856,9 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
     studentName,
     invigilatorName,
     sessionFormOpen: showSessionForm,
+    formMode,
+    formRoomName,
+    formRosterText,
     formStudentName,
     formInvigilatorName,
     formError,
@@ -741,6 +877,9 @@ export function useProctor(overlayStyle: DetectionOverlayStyle = BASELINE_OVERLA
       capture: handleCapturePhoto,
       exportExcel: handleExportExcel,
       exportPdf: handleExportPDF,
+      setFormMode,
+      setFormRoomName,
+      setFormRosterText,
       setFormStudentName,
       setFormInvigilatorName,
       submitSessionForm: handleSessionFormSubmit,
